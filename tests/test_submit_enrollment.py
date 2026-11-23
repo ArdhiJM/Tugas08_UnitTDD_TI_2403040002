@@ -86,3 +86,69 @@ class TestSubmitEnrollmentU8(unittest.TestCase):
         self.assertEqual(second, {"code": "OK", "enrollmentId": "ENR-0001"})
         self.assertEqual(self.ports.seat.remaining("KLS001"), 4)
         self.assertEqual(len(self.ports.enrollment.records), 1)
+
+    def test_UT07_key_length_15_rejected_without_mutation_or_port_calls(self):
+        req = {**self.base_req, "idempotencyKey": "a" * 15}
+        res = submitEnrollment(req, self.ports)
+        self.assertEqual(res, {"code": "INVALID_KEY"})
+        self.assertEqual(self.ports.total_all_calls(), 0)
+        self.assertEqual(self.ports.seat.remaining("KLS001"), 5)
+
+    def test_UT08_key_length_16_accepted_when_valid(self):
+        req = {**self.base_req, "idempotencyKey": "k" * 16}
+        res = submitEnrollment(req, self.ports)
+        self.assertEqual(res, {"code": "OK", "enrollmentId": "ENR-0001"})
+
+    def test_UT09_key_length_64_accepted_when_valid(self):
+        req = {**self.base_req, "idempotencyKey": "k" * 64}
+        res = submitEnrollment(req, self.ports)
+        self.assertEqual(res, {"code": "OK", "enrollmentId": "ENR-0001"})
+
+    def test_UT10_key_length_65_rejected_without_mutation_or_port_calls(self):
+        req = {**self.base_req, "idempotencyKey": "a" * 65}
+        res = submitEnrollment(req, self.ports)
+        self.assertEqual(res, {"code": "INVALID_KEY"})
+        self.assertEqual(self.ports.total_all_calls(), 0)
+        self.assertEqual(self.ports.seat.remaining("KLS001"), 5)
+
+    def test_UT11_same_key_different_student_or_term_processed_independently(self):
+        res_mhs1 = submitEnrollment(self.base_req, self.ports)
+        req_mhs2 = {**self.base_req, "studentId": "MHS002"}
+        res_mhs2 = submitEnrollment(req_mhs2, self.ports)
+        req_term2 = {**self.base_req, "term": "2026-GENAP"}
+        res_term2 = submitEnrollment(req_term2, self.ports)
+
+        self.assertEqual(res_mhs1, {"code": "OK", "enrollmentId": "ENR-0001"})
+        self.assertEqual(res_mhs2, {"code": "OK", "enrollmentId": "ENR-0002"})
+        self.assertEqual(res_term2, {"code": "OK", "enrollmentId": "ENR-0003"})
+        self.assertEqual(self.ports.seat.remaining("KLS001"), 2)
+        self.assertEqual(len(self.ports.enrollment.records), 3)
+
+    def test_UT12_replay_still_returns_first_result_even_if_seat_double_now_full(self):
+        first = submitEnrollment(self.base_req, self.ports)
+        self.assertEqual(first, {"code": "OK", "enrollmentId": "ENR-0001"})
+
+        self.ports.seat.set_available_seats("KLS001", 0)
+        replay = submitEnrollment(self.base_req, self.ports)
+
+        self.assertEqual(replay, first)
+        self.assertEqual(len(self.ports.seat.calls["tryReserve"]), 1)
+        self.assertEqual(len(self.ports.enrollment.records), 1)
+
+    def test_UT13_fingerprint_deterministic_regardless_of_dict_key_order(self):
+        req_order_1 = {
+            "studentId": "MHS001",
+            "classId": "KLS001",
+            "term": "2026-GANJIL",
+            "idempotencyKey": "abcdefghijklmnop",
+        }
+        req_order_2 = {
+            "idempotencyKey": "abcdefghijklmnop",
+            "term": "2026-GANJIL",
+            "classId": "KLS001",
+            "studentId": "MHS001",
+        }
+        first = submitEnrollment(req_order_1, self.ports)
+        second = submitEnrollment(req_order_2, self.ports)
+        self.assertEqual(second, first)
+        self.assertEqual(len(self.ports.enrollment.records), 1)
