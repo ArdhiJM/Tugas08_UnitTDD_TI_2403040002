@@ -26,3 +26,14 @@ class TestSubmitEnrollmentU8(unittest.TestCase):
         self.assertEqual(len(self.ports.enrollment.records), 1)
         self.assertEqual(self.ports.idempotency.completed_count, 1)
         self.assertEqual(self.ports.idempotency.active_claims_count, 0)
+
+    def test_UT02_replay_same_key_and_payload_returns_first_without_side_effects(self):
+        first = submitEnrollment(self.base_req, self.ports)
+        second = submitEnrollment(self.base_req, self.ports)
+
+        self.assertEqual(first, {"code": "OK", "enrollmentId": "ENR-0001"})
+        self.assertEqual(second, first)
+        self.assertEqual(len(self.ports.seat.calls["tryReserve"]), 1)
+        self.assertEqual(len(self.ports.enrollment.calls["save"]), 1)
+        self.assertEqual(self.ports.seat.remaining("KLS001"), 4)
+        self.assertEqual(len(self.ports.enrollment.records), 1)
