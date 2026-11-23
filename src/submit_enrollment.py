@@ -24,6 +24,10 @@ def submitEnrollment(request, ports):
     scope = _make_scope(student_id, term)
     fingerprint = _compute_fingerprint(student_id, class_id, term)
 
+    existing = ports.idempotency.find(scope, key)
+    if existing is not None:
+        return dict(existing["result"])
+
     token = ports.idempotency.reserve(scope, key, fingerprint)
     ports.seat.tryReserve(class_id)
     saved = ports.enrollment.save({
