@@ -1,7 +1,14 @@
 """
 Modul submitEnrollment - Paket Kasus Portal KRS U8 v1.0
+Kontrak:
+  submitEnrollment({ studentId, classId, term, idempotencyKey }, ports)
+Aturan: U8-R01 s.d. U8-R08 (pemanggilan berurutan, in-memory doubles).
 """
 import json
+
+
+def _is_valid_key(key) -> bool:
+    return isinstance(key, str) and (16 <= len(key) <= 64)
 
 
 def _make_scope(student_id: str, term: str) -> str:
@@ -16,10 +23,13 @@ def _compute_fingerprint(student_id: str, class_id: str, term: str) -> str:
 
 
 def submitEnrollment(request, ports):
+    key = request.get("idempotencyKey")
+    if not _is_valid_key(key):
+        return {"code": "INVALID_KEY"}
+
     student_id = request["studentId"]
     class_id = request["classId"]
     term = request["term"]
-    key = request["idempotencyKey"]
 
     scope = _make_scope(student_id, term)
     fingerprint = _compute_fingerprint(student_id, class_id, term)
