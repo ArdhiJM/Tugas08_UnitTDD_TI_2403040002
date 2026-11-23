@@ -17,3 +17,12 @@ class TestSubmitEnrollmentU8(unittest.TestCase):
         res = submitEnrollment(self.base_req, self.ports)
         self.assertIsInstance(res, dict)
         self.assertIn("code", res)
+
+    def test_UT01_new_key_seat_available_succeeds(self):
+        res = submitEnrollment(self.base_req, self.ports)
+        self.assertEqual(res["code"], "OK")
+        self.assertEqual(res["enrollmentId"], "ENR-0001")
+        self.assertEqual(self.ports.seat.remaining("KLS001"), 4)
+        self.assertEqual(len(self.ports.enrollment.records), 1)
+        self.assertEqual(self.ports.idempotency.completed_count, 1)
+        self.assertEqual(self.ports.idempotency.active_claims_count, 0)
