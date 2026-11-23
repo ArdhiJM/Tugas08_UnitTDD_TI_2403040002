@@ -1,0 +1,10 @@
+[project]
+name = "portal-krs-submit-enrollment-u8"
+version = "1.0.0"
+description = "Tugas 08 Pengujian Unit dan TDD (Paket Kasus Portal KRS U8 v1.0) - IF21W0504 VVPL"
+requires-python = ">=3.10"
+dependencies = []
+
+[tool.unittest]
+start-directory = "tests"
+pattern = "test_*.py"
