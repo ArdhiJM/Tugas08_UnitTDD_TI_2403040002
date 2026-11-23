@@ -26,15 +26,30 @@ def submitEnrollment(request, ports):
 
     existing = ports.idempotency.find(scope, key)
     if existing is not None:
+        if existing["fingerprint"] != fingerprint:
+            return {"code": "IDEMPOTENCY_CONFLICT"}
         return dict(existing["result"])
 
     token = ports.idempotency.reserve(scope, key, fingerprint)
-    ports.seat.tryReserve(class_id)
-    saved = ports.enrollment.save({
-        "studentId": student_id,
-        "classId": class_id,
-        "term": term,
-    })
+    if token == "conflict":
+        return {"code": "IDEMPOTENCY_CONFLICT"}
+
+    reservation = ports.seat.tryReserve(class_id)
+    if reservation == "full" or reservation is None:
+        ports.idempotency.abort(token)
+        return {"code": "CLASS_FULL"}
+
+    try:
+        saved = ports.enrollment.save({
+            "studentId": student_id,
+            "classId": class_id,
+            "term": term,
+        })
+    except Exception:
+        ports.seat.release(reservation)
+        ports.idempotency.abort(token)
+        return {"code": "SAVE_FAILED"}
+
     result = {"code": "OK", "enrollmentId": saved["enrollmentId"]}
     ports.idempotency.complete(token, result)
     return result
