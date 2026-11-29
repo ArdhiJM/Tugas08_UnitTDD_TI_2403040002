@@ -1,7 +1,7 @@
 """
 Modul submitEnrollment - Paket Kasus Portal KRS U8 v1.0
 Kontrak:
-  submitEnrollment({ studentId, classId, term, idempotencyKey }, ports)
+submitEnrollment({ studentId, classId, term, idempotencyKey }, ports)
 Aturan: U8-R01 s.d. U8-R08 (pemanggilan berurutan, in-memory doubles).
 """
 import json
